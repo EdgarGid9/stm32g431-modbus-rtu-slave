@@ -1,0 +1,40 @@
+# CMake / Ninja 构建产物
+**/build/
+*.elf
+*.bin
+*.hex
+*.map
+*.o
+*.obj
+*.d
+*.lst
+*.su
+*.cyclo
+
+# Keil MDK 临时文件与个人配置
+**/MDK-ARM/demo/
+**/MDK-ARM/DebugConfig/
+**/MDK-ARM/RTE/
+*.uvguix.*
+*.uvoptx
+*.scvd
+*.axf
+*.crf
+*.dep
+*.lnp
+*.sct
+*.bak
+*.orig
+
+# IDE 与本地路径配置（避免泄露本机绝对路径）
+.idea/
+.vscode/
+.mxproject
+*.user
+Thumbs.db
+.DS_Store
+
+# 历史无关模板与压缩包（不上传到公开仓库）
+*.zip
+xmz_demo/OLED0.91-SSD1306-HAL-master/
+xmz_demo/XMZ_DEMO_CODE_ARCHITECTURE_GUIDE.md
