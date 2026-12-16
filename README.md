@@ -15,7 +15,7 @@ xmz_demo/demo/
     ├── modbus_regs.c/.h      # 保持寄存器表（static 隔离 + 越界/空指针安全读写接口）
     ├── modbus_slave.c/.h     # Modbus RTU 协议解析与组帧响应
     ├── led_app.c/.h          # 74HC573 锁存器驱动（LD1~LD8）
-    └── adc_app.c/.h          # TIM 触发 ADC+DMA 采样
+    └── adc_app.c/.h          # ADC1 自校准与 R38 电位器电压采样（mV 同步至寄存器 0x0001）
 ```
 
 ## 开发进度
@@ -25,7 +25,7 @@ xmz_demo/demo/
 - [x] 二进制 HEX 收帧：替代 `%s` 打印，防止 Modbus 报文 `0x00` 截断
 - [x] `modbus_regs.c/.h` + `0x03` 读保持寄存器（数据大端、CRC 小端）
 - [x] `0x06` 写单个保持寄存器 + 按位掩码联动控制 LD1–LD8
-- [ ] `0x10` 写多个寄存器 + ADC 采样值联动
+- [x] `0x10` 写多个保持寄存器 + ADC1 自校准采样（mV 定点数实时同步至寄存器 `0x0001`）
 - [ ] 异常码 `01 / 02 / 03`、广播地址 `0x00` 静音处理与边界压测
 - [ ] 错误统计结构体 `mb_stats_t` 与 `HAL_UART_DMAStop` 误停 TX 修复
 - [ ] 真板实测：Modbus Poll 1000 帧 0 误码 + MAX485 `TC` 换向逻辑分析仪波形
@@ -35,3 +35,11 @@ xmz_demo/demo/
 ### `0x06` 写寄存器联动控制 LED（`01 06 00 00 00 55 49 F5` → LD1/3/5/7 点亮）
 
 ![Modbus 0x06 LED Control](docs/evidence/01-sim-modbus-06-led.jpg)
+
+### `0x10` 写多个寄存器联动控制 LED（`01 10 00 00 00 02 04 00 0A 00 0B 92 6A` → 回 `01 10 00 00 00 02 41 C8`，LD2/LD4 点亮）
+
+![Modbus 0x10 Write Multiple Registers](docs/evidence/02-sim-modbus-10-led.png)
+
+### ADC1 自校准实时采集与 `0x03` 读取（R38 `1.65V → 0x0673(1651mV)`，`2.50V → 0x09C6(2502mV)`）
+
+![Modbus 0x03 ADC Voltage Sync](docs/evidence/03-sim-modbus-adc-mv.png)

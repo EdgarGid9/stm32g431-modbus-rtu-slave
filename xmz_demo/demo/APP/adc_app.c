@@ -75,11 +75,19 @@ void dac_sin_init(void)
 // 1 轮询
 // 2 DMA连续转换
 // 3 DMA TIM 多通道采集
-#define ADC_MODE (3)
+#define ADC_MODE (1)
 
 // --- 保留 ADC 相关代码 ---
 
 #if ADC_MODE == 1
+
+extern ADC_HandleTypeDef hadc1;
+
+void adc_tim_dma_init(void)
+{
+    // 上电执行 ADC1 单端自校准，消除 67 LSB 零点偏移
+    HAL_ADCEx_Calibration_Start(&hadc1, ADC_SINGLE_ENDED);
+}
 
 __IO uint32_t adc_val; // 用于存储计算后的平均 ADC 值
 __IO float voltage;    // 用于存储计算后的电压值
@@ -101,8 +109,9 @@ void adc_task(void)
         //    假设 Vref = 3.3V, 分辨率 12 位 (4096)
         voltage = (float)adc_val * 3.3f / 4096.0f;
 
-        // (这里可以加入你对 voltage 或 adc_val 的处理逻辑)
-        my_printf(&huart1, "ADC Value: %lu, Voltage: %.2fV\n", adc_val, voltage);
+        // 换算为毫伏 (0 ~ 3300 mV) 并实时同步到 Modbus 保持寄存器 0x0001
+        uint16_t mv = (uint16_t)((uint32_t)adc_val * 3300UL / 4095UL);
+        mb_reg_write(1, mv);
     }
     else
     {
@@ -178,6 +187,9 @@ __IO uint8_t AdcConvEnd = 0;             // ADC 转换完成标志 (一个块完成)
 // --- 初始化函数 (在 main 或外设初始化后调用) ---
 void adc_tim_dma_init(void)
 {
+    // 上电执行单端自校准，消除 STM32G431 ADC 零点/增益偏移（消除仿真台 67 LSB 误差）
+    HAL_ADCEx_Calibration_Start(&hadc1, ADC_SINGLE_ENDED);
+
     // 启动 ADC 的 DMA 传输，请求 BUFFER_SIZE 个数据点
     // 注意：这里假设 hadc1 已经配置为合适的触发模式 (定时器或软件)
     //       且 DMA 配置为 Normal 模式
@@ -224,12 +236,15 @@ d.总转换时间=(2.5+12.5)/80MHz≈0.188μs
     {
         // 处理数据: 从原始 ADC 缓冲区提取数据到 dac_val_buffer
         // 示例逻辑：提取扫描转换中第二个通道的数据 (?)
+        // 提取 Rank1 (ADC1_IN11 / PB12 / R38 电位器) 偶数下标 50 个采样点求平均
+        uint32_t sum = 0;
         for(uint16_t i = 0; i < BUFFER_SIZE / 2; i++)
         {
-            // 假设 adc_val_buffer[0] 是通道1, adc_val_buffer[1] 是通道2, ...
-        ///    dac_val_buffer[i] = adc_val_buffer[i * 2 + 1];
-					//	dac_val_buffer[i] = adc_val_buffer[i];
+            sum += adc_val_buffer[i * 2];
         }
+        uint32_t avg = sum / (BUFFER_SIZE / 2);
+        uint16_t mv  = (uint16_t)(avg * 3300UL / 4095UL); // 换算为毫伏 (0 ~ 3300 mV)
+        mb_reg_write(1, mv); // 实时同步到 Modbus 保持寄存器 0x0001
 
         // 打印处理后的数据 (示例)
         for(uint16_t i = 0; i < BUFFER_SIZE / 2; i++)
