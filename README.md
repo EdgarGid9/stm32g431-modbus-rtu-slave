@@ -26,7 +26,7 @@ xmz_demo/demo/
 - [x] `modbus_regs.c/.h` + `0x03` 读保持寄存器（数据大端、CRC 小端）
 - [x] `0x06` 写单个保持寄存器 + 按位掩码联动控制 LD1–LD8
 - [x] `0x10` 写多个保持寄存器 + ADC1 自校准采样（mV 定点数实时同步至寄存器 `0x0001`）
-- [ ] 异常码 `01 / 02 / 03`、广播地址 `0x00` 静音处理与边界压测
+- [x] 异常码 `01 / 02 / 03`、广播地址 `0x00` 静音处理与 8 项边界压测（8/8 PASS）
 - [ ] 错误统计结构体 `mb_stats_t` 与 `HAL_UART_DMAStop` 误停 TX 修复
 - [ ] 真板实测：Modbus Poll 1000 帧 0 误码 + MAX485 `TC` 换向逻辑分析仪波形
 
@@ -43,3 +43,11 @@ xmz_demo/demo/
 ### ADC1 自校准实时采集与 `0x03` 读取（R38 `1.65V → 0x0673(1651mV)`，`2.50V → 0x09C6(2502mV)`）
 
 ![Modbus 0x03 ADC Voltage Sync](docs/evidence/03-sim-modbus-adc-mv.png)
+
+### 异常码 `01 / 02 / 03` 响应与广播地址 `0x00` 静音全亮 LED（5 项同屏实测）
+
+![Modbus Exception and Broadcast](docs/evidence/04-sim-exception-broadcast.png)
+
+### 传输层异常静音拦截（CRC 错 / 错从站地址 / 短帧 均 0 回复）
+
+![Modbus Silent Drop](docs/evidence/05-sim-silent-drop.png)
