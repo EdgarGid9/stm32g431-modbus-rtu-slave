@@ -27,7 +27,7 @@ xmz_demo/demo/
 - [x] `0x06` 写单个保持寄存器 + 按位掩码联动控制 LD1–LD8
 - [x] `0x10` 写多个保持寄存器 + ADC1 自校准采样（mV 定点数实时同步至寄存器 `0x0001`）
 - [x] 异常码 `01 / 02 / 03`、广播地址 `0x00` 静音处理与 8 项边界压测（8/8 PASS）
-- [ ] 错误统计结构体 `mb_stats_t` 与 `HAL_UART_DMAStop` 误停 TX 修复
+- [x] 量产加固：防加法溢出、响应缓冲防栈溢出、`HAL_UART_AbortReceive` 替换 `DMAStop`、`mb_stats_t` 通信统计结构体
 - [ ] 真板实测：Modbus Poll 1000 帧 0 误码 + MAX485 `TC` 换向逻辑分析仪波形
 
 ## 阶段实测截图

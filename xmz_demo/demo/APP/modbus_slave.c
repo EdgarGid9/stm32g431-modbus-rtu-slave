@@ -1,5 +1,13 @@
 #include "modbus_slave.h"
 
+
+mb_stats_t g_mb_stats = {0};
+
+void mb_stats_reset(void)
+{
+    memset(&g_mb_stats, 0, sizeof(g_mb_stats));
+}
+
 /**
  * @brief  发送 5 字节 Modbus RTU 异常响应帧
  * @param  func    原始请求功能码（响应时最高位置 1：func | 0x80）
@@ -7,6 +15,7 @@
  */
 static void send_exception(uint8_t func, uint8_t ex_code)
 {
+    g_mb_stats.ex_cnt++;
     /* 组 5 字节异常帧：[地址][功能码|0x80][异常码][CRC(小端)] */
     uint8_t tx[5];
     tx[0] = MB_SLAVE_ADDR;
@@ -33,7 +42,7 @@ static void send_exception(uint8_t func, uint8_t ex_code)
 void modbus_process_frame(const uint8_t *rx, uint16_t len)
 {
     /* 1. 长度安检：最短合法帧 = 地址(1) + 功能码(1) + CRC(2) = 4 字节，防止 len-2 无符号下溢 */
-    if (len < 4) return;
+    if (len < 4) { g_mb_stats.frame_err++; return; }
 
     /* 2. 地址安检：仅接收发给本从站或广播地址 0x00 的报文，其他地址静音忽略避免总线冲突 */
     if (rx[0] != MB_SLAVE_ADDR && rx[0] != 0x00) return;
@@ -42,7 +51,7 @@ void modbus_process_frame(const uint8_t *rx, uint16_t len)
     /* 3. CRC 安检：数据域用大端，唯独末尾 2 字节 CRC 用小端（先低后高）；校验失败静音丢弃 */
     uint16_t calc_crc = modbus_crc16(rx, len - 2);                  // 对除末尾 2 字节 CRC 外的全部数据现算校验值
     uint16_t rx_crc   = ((uint16_t)rx[len - 1] << 8) | rx[len - 2]; // 将接收到的 CRC 按小端拼回 16 位整数
-    if (calc_crc != rx_crc) return;
+    if (calc_crc != rx_crc) { g_mb_stats.crc_err++; return; }
 
     /* 4. 功能码 0x03：读取多个保持寄存器 */
     if (rx[1] == 0x03)
@@ -64,14 +73,16 @@ void modbus_process_frame(const uint8_t *rx, uint16_t len)
             send_exception(0x03, 0x03);
             return;
         }
-        if (start >= MB_REG_COUNT || (start + qty) > MB_REG_COUNT)
+       // if (start >= MB_REG_COUNT || (start + qty) > MB_REG_COUNT)
+        if (start >= MB_REG_COUNT || qty > (MB_REG_COUNT - start))
         {
             send_exception(0x03, 0x02);
             return;
         }
 
         /* 组响应帧：[地址][0x03][字节数(qty*2)][寄存器数据(大端)...][CRC(小端)] */
-        uint8_t tx[64]; // 响应发送缓冲区（最多支持约 29 个寄存器连续读）
+        //uint8_t tx[64]; // 响应发送缓冲区（最多支持约 29 个寄存器连续读）
+        uint8_t tx[5 + MB_REG_COUNT * 2]; // 地址(1)+功能码(1)+字节数(1)+数据(N*2)+CRC(2)
         uint16_t idx = 0;
 
         tx[idx++] = MB_SLAVE_ADDR;
@@ -95,6 +106,7 @@ void modbus_process_frame(const uint8_t *rx, uint16_t len)
         tx[idx++] = (uint8_t)((tx_crc >> 8) & 0xFF);       // CRC 高字节后发（小端）
 
         HAL_UART_Transmit(&huart1, tx, idx, 100);          // 发送响应帧
+        g_mb_stats.rx_ok++;
     }
     /* 5. 功能码 0x06：写单个保持寄存器 */
     else if (rx[1] == 0x06)
@@ -130,6 +142,7 @@ void modbus_process_frame(const uint8_t *rx, uint16_t len)
         {
             HAL_UART_Transmit(&huart1, (uint8_t *)rx, 8, 100);
         }
+        g_mb_stats.rx_ok++;
     }
     /* 6. 功能码 0x10：写多个保持寄存器 */
     else if (rx[1] == 0x10)
@@ -151,7 +164,7 @@ void modbus_process_frame(const uint8_t *rx, uint16_t len)
             if (!is_broadcast) send_exception(0x10, 0x03);
             return;
         }
-        if (start >= MB_REG_COUNT || (start + qty) > MB_REG_COUNT)
+        if (start >= MB_REG_COUNT || qty > (MB_REG_COUNT - start))
         {
             if (!is_broadcast) send_exception(0x10, 0x02);
             return;
@@ -194,6 +207,7 @@ void modbus_process_frame(const uint8_t *rx, uint16_t len)
 
             HAL_UART_Transmit(&huart1, tx, 8, 100);            // 发送响应帧
         }
+        g_mb_stats.rx_ok++;
     }
     /* 7. 兜底分支：不支持的功能码，非广播回异常码 0x01（非法功能码） */
     else

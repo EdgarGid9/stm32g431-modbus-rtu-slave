@@ -44,8 +44,8 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size)
     {
         // 2. 紧急停止当前的 DMA 传输 (如果还在进行中)
         //    因为空闲中断意味着发送方已经停止，防止 DMA 继续等待或出错
-        HAL_UART_DMAStop(huart);
-
+        //HAL_UART_DMAStop(huart);
+        HAL_UART_AbortReceive(huart);     // 只精准中止接收，不误杀正在发送的 TX
 //        // 3. 将 DMA 缓冲区中有效的数据 (Size 个字节) 复制到待处理缓冲区
 //        memcpy(uart_dma_buffer, uart_rx_dma_buffer, Size); 
 //        // 注意：这里使用了 Size，只复制实际接收到的数据
